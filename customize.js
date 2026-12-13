@@ -17,6 +17,13 @@
     title: "一份圣诞惊喜，正在等你",
     message: "距离拆信还有",
   };
+  const DEFAULT_FINALE = {
+    eyebrow: "EPILOGUE · 冬日尾声",
+    lines: ["圣诞快乐，愿冬日与好运常伴。"],
+    signature: "Merry Christmas & Always",
+    acceptLabel: "收下这份圣诞祝福",
+    acceptedLabel: "✨ 已签收 · 2027 也要一起走",
+  };
   const ENVELOPE_SESSION_KEY = "noel-envelope-opened";
   const PRESETS = [
     { name: "粉金", tree: "#ff8fc8", lights: "#ffd28a" },
@@ -36,6 +43,7 @@
       toName: typeof stored.toName === "string" ? stored.toName : recipientFrom(baseConfig),
       colors: { ...colorsFrom(baseConfig.colors), ...stored.colors },
       countdown: stored.countdown,
+      finale: stored.finale,
       photos: stored.photos,
     };
   } else {
@@ -44,6 +52,7 @@
       toName: recipientFrom(baseConfig),
       colors: colorsFrom(baseConfig.colors),
       countdown: countdownFrom(baseConfig.countdown),
+      finale: finaleFrom(baseConfig.finale),
     };
   }
 
@@ -101,6 +110,24 @@
     };
   }
 
+  function finaleFrom(raw, fallback = DEFAULT_FINALE) {
+    const base = fallback || DEFAULT_FINALE;
+    const source = raw && typeof raw === "object" ? raw : {};
+    const rawLines = Array.isArray(source.lines) ? source.lines : base.lines;
+    const lines = (Array.isArray(rawLines) ? rawLines : [])
+      .filter((line) => typeof line === "string")
+      .slice(0, 30)
+      .map((line) => line.slice(0, 800).trim())
+      .filter(Boolean);
+    return {
+      eyebrow: cleanText(source.eyebrow, 80) || base.eyebrow || DEFAULT_FINALE.eyebrow,
+      lines: lines.length ? lines : [...(base.lines || DEFAULT_FINALE.lines)],
+      signature: cleanText(source.signature, 100) || base.signature || DEFAULT_FINALE.signature,
+      acceptLabel: cleanText(source.acceptLabel, 50) || base.acceptLabel || DEFAULT_FINALE.acceptLabel,
+      acceptedLabel: cleanText(source.acceptedLabel, 50) || base.acceptedLabel || DEFAULT_FINALE.acceptedLabel,
+    };
+  }
+
   function cleanText(value, maxLength) {
     return typeof value === "string" ? value.slice(0, maxLength) : "";
   }
@@ -149,6 +176,7 @@
       if (!photos) return null;
       const defaults = colorsFrom(baseConfig.colors);
       const countdownDefaults = countdownFrom(baseConfig.countdown);
+      const finaleDefaults = finaleFrom(baseConfig.finale);
       return {
         toName: typeof parsed.toName === "string" ? normalizeRecipient(parsed.toName) : recipientFrom(baseConfig),
         colors: {
@@ -156,6 +184,7 @@
           lights: normalizeHex(parsed.colors && parsed.colors.lights, defaults.lights),
         },
         countdown: countdownFrom(parsed.countdown, countdownDefaults),
+        finale: finaleFrom(parsed.finale, finaleDefaults),
         photos,
       };
     } catch (_) {
@@ -278,6 +307,38 @@
             </p>
             <div class="customize-photo-list" id="customize-photo-list"></div>
           </section>
+
+          <section class="customize-section" id="customize-finale-section">
+            <div class="customize-section-title">
+              <h3>最后尾声</h3>
+              <span>翻到最后一张照片后显示</span>
+            </div>
+            <p class="customize-note">正文每一段单独占一行；会以打字机效果逐段出现。</p>
+            <div class="finale-settings">
+              <label class="stacked-field">
+                <span>小标题</span>
+                <input type="text" id="customize-finale-eyebrow" data-finale-field="eyebrow" maxlength="80" />
+              </label>
+              <label class="finale-textarea-field">
+                <span>正文段落</span>
+                <textarea id="customize-finale-lines" data-finale-field="lines" rows="9" maxlength="12000" placeholder="每一段单独一行"></textarea>
+              </label>
+              <label class="stacked-field">
+                <span>署名</span>
+                <input type="text" id="customize-finale-signature" data-finale-field="signature" maxlength="100" />
+              </label>
+              <div class="finale-button-grid">
+                <label class="stacked-field">
+                  <span>签收按钮</span>
+                  <input type="text" id="customize-finale-accept" data-finale-field="acceptLabel" maxlength="50" />
+                </label>
+                <label class="stacked-field">
+                  <span>签收后</span>
+                  <input type="text" id="customize-finale-accepted" data-finale-field="acceptedLabel" maxlength="50" />
+                </label>
+              </div>
+            </div>
+          </section>
         </div>
 
         <footer class="customize-footer">
@@ -346,11 +407,19 @@
   const exportButton = document.getElementById("customize-export");
   const resetButton = document.getElementById("customize-reset");
   const statusEl = document.getElementById("customize-status");
+  const finaleInputs = {
+    eyebrow: document.getElementById("customize-finale-eyebrow"),
+    lines: document.getElementById("customize-finale-lines"),
+    signature: document.getElementById("customize-finale-signature"),
+    acceptLabel: document.getElementById("customize-finale-accept"),
+    acceptedLabel: document.getElementById("customize-finale-accepted"),
+  };
 
   let draft = {
     toName: recipientFrom(initialConfig),
     colors: colorsFrom(initialConfig.colors),
     countdown: countdownFrom(initialConfig.countdown),
+    finale: finaleFrom(initialConfig.finale),
     photos: photosFromConfig(initialConfig),
   };
   let fileMode = { action: "add", index: -1 };
@@ -391,6 +460,14 @@
     countdownAtInput.disabled = !draft.countdown.enabled;
     countdownTitleInput.disabled = !draft.countdown.enabled;
     countdownMessageInput.disabled = !draft.countdown.enabled;
+  }
+
+  function syncFinaleControls() {
+    finaleInputs.eyebrow.value = draft.finale.eyebrow;
+    finaleInputs.lines.value = draft.finale.lines.join("\n");
+    finaleInputs.signature.value = draft.finale.signature;
+    finaleInputs.acceptLabel.value = draft.finale.acceptLabel;
+    finaleInputs.acceptedLabel.value = draft.finale.acceptedLabel;
   }
 
   function syncColorControls() {
@@ -499,10 +576,12 @@
       toName: recipientFrom(window.NOEL_CONFIG || {}),
       colors: colorsFrom(window.NOEL_CONFIG && window.NOEL_CONFIG.colors),
       countdown: countdownFrom(window.NOEL_CONFIG && window.NOEL_CONFIG.countdown),
+      finale: finaleFrom(window.NOEL_CONFIG && window.NOEL_CONFIG.finale),
       photos: photosFromConfig(window.NOEL_CONFIG || {}),
     };
     toNameInput.value = draft.toName;
     syncCountdownControls();
+    syncFinaleControls();
     syncColorControls();
     renderPhotos();
     setStatus("");
@@ -600,6 +679,19 @@
   countdownMessageInput.addEventListener("input", () => {
     draft.countdown.message = countdownMessageInput.value;
   });
+
+  function readFinaleDraft() {
+    return finaleFrom(
+      {
+        eyebrow: finaleInputs.eyebrow.value,
+        lines: finaleInputs.lines.value.split(/\r?\n/),
+        signature: finaleInputs.signature.value,
+        acceptLabel: finaleInputs.acceptLabel.value,
+        acceptedLabel: finaleInputs.acceptedLabel.value,
+      },
+      finaleFrom(baseConfig.finale)
+    );
+  }
 
   function readCountdownDraft() {
     const enabled = countdownEnabledInput.checked;
@@ -735,12 +827,14 @@
     const countdown = readCountdownDraft();
     if (!countdown) return false;
     draft.countdown = countdown;
+    draft.finale = readFinaleDraft();
     draft.toName = normalizeRecipient(toNameInput.value);
     const payload = {
       version: 1,
       toName: draft.toName,
       colors: draft.colors,
       countdown,
+      finale: draft.finale,
       photos: draft.photos.map(serializePhoto),
     };
     try {
@@ -776,6 +870,7 @@
       delete config.to;
       config.colors = { ...draft.colors };
       config.countdown = countdown;
+      config.finale = readFinaleDraft();
       config.photos = draft.photos.map(serializePhoto);
       const js =
         "/* 由圣诞网页“个性化设置”导出；替换项目根目录的同名 config.js 后重新部署。 */\n" +

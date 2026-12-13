@@ -278,6 +278,57 @@
   margin: 1px 0 0;
 }
 
+.finale-settings {
+  display: grid;
+  gap: 9px;
+}
+
+.finale-textarea-field {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  color: rgba(255, 235, 245, 0.52);
+  font-size: 10.5px;
+}
+
+.finale-textarea-field > span {
+  padding-top: 9px;
+}
+
+.finale-textarea-field textarea {
+  width: 100%;
+  min-height: 154px;
+  padding: 9px 10px;
+  resize: vertical;
+  border: 1px solid rgba(255, 205, 229, 0.11);
+  border-radius: 8px;
+  outline: none;
+  background: rgba(0, 0, 0, 0.2);
+  color: rgba(255, 244, 249, 0.86);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.75;
+  user-select: text;
+}
+
+.finale-textarea-field textarea:focus {
+  border-color: rgba(255, 167, 208, 0.48);
+  box-shadow: 0 0 0 2px rgba(255, 143, 200, 0.07);
+}
+
+.finale-button-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.finale-button-grid .stacked-field {
+  min-width: 0;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 6px;
+}
+
 .customize-colors {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -658,6 +709,14 @@
 
   .customize-colors {
     grid-template-columns: 1fr;
+  }
+
+  .finale-button-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .finale-textarea-field {
+    grid-template-columns: 58px minmax(0, 1fr);
   }
 
   .customize-footer {
