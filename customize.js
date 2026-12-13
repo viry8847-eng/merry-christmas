@@ -8,6 +8,7 @@
   "use strict";
 
   const STORAGE_KEY = "noel-customization-v1";
+  const PASSWORD_HASH = "4f915614af147ec6e383f3e99675ed1c9caef6cf824a8097f52260cae6235a05";
   const MAX_PHOTOS = 15;
   const DEFAULT_COLORS = { tree: "#ff8fc8", lights: "#ffd28a" };
   const DEFAULT_COUNTDOWN = {
@@ -289,12 +290,42 @@
         <p class="customize-status" id="customize-status" role="status" aria-live="polite"></p>
       </div>
       <input type="file" id="customize-file-input" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden />
+    </dialog>
+
+    <dialog class="customize-dialog auth-dialog" id="customize-auth-dialog" aria-labelledby="customize-auth-title">
+      <form class="auth-shell" id="customize-auth-form">
+        <button type="button" class="customize-close" id="customize-auth-close" aria-label="关闭密码验证">×</button>
+        <div class="auth-lock" aria-hidden="true">✦</div>
+        <p class="customize-eyebrow">PRIVATE SETTINGS</p>
+        <h2 id="customize-auth-title">身份验证</h2>
+        <p class="auth-description">请输入密码后打开个性化设置</p>
+        <input
+          type="password"
+          id="customize-auth-password"
+          class="auth-password"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="32"
+          autocomplete="off"
+          placeholder="请输入密码"
+          aria-label="个性化设置密码"
+          required
+        />
+        <p class="auth-error" id="customize-auth-error" role="alert"></p>
+        <button type="submit" class="customize-button primary auth-submit" id="customize-auth-submit">解锁设置</button>
+      </form>
     </dialog>`
   );
 
   const dialog = document.getElementById("customize-dialog");
   const openButton = document.getElementById("customize-orb");
   const closeButton = dialog.querySelector("[data-close]");
+  const authDialog = document.getElementById("customize-auth-dialog");
+  const authForm = document.getElementById("customize-auth-form");
+  const authPassword = document.getElementById("customize-auth-password");
+  const authError = document.getElementById("customize-auth-error");
+  const authSubmit = document.getElementById("customize-auth-submit");
+  const authClose = document.getElementById("customize-auth-close");
   const toNameInput = document.getElementById("customize-to-name");
   const countdownEnabledInput = document.getElementById("customize-countdown-enabled");
   const countdownAtInput = document.getElementById("customize-countdown-at");
@@ -463,8 +494,7 @@
     });
   }
 
-  function openDialog() {
-    if (busy) return;
+  function openSettingsDialog() {
     draft = {
       toName: recipientFrom(window.NOEL_CONFIG || {}),
       colors: colorsFrom(window.NOEL_CONFIG && window.NOEL_CONFIG.colors),
@@ -483,7 +513,56 @@
     else dialog.setAttribute("open", "");
   }
 
+  function openDialog() {
+    if (busy) return;
+    authPassword.value = "";
+    authError.textContent = "";
+    authSubmit.disabled = false;
+    if (typeof authDialog.showModal === "function") authDialog.showModal();
+    else authDialog.setAttribute("open", "");
+    window.setTimeout(() => authPassword.focus(), 80);
+  }
+
   window.NoelCustomization = { open: openDialog };
+
+  function closeAuthDialog() {
+    if (typeof authDialog.close === "function") authDialog.close();
+    else authDialog.removeAttribute("open");
+  }
+
+  authClose.addEventListener("click", closeAuthDialog);
+  authDialog.addEventListener("click", (event) => {
+    if (event.target === authDialog) closeAuthDialog();
+  });
+
+  authForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (authSubmit.disabled) return;
+    authSubmit.disabled = true;
+    authError.textContent = "";
+    try {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("secure-context");
+      }
+      const data = new TextEncoder().encode(`noel-settings:${authPassword.value}`);
+      const digest = await window.crypto.subtle.digest("SHA-256", data);
+      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      if (hash !== PASSWORD_HASH) {
+        authError.textContent = "密码不正确，请再试一次。";
+        authPassword.select();
+        return;
+      }
+      closeAuthDialog();
+      openSettingsDialog();
+    } catch (error) {
+      authError.textContent =
+        error && error.message === "secure-context"
+          ? "当前访问方式不支持密码验证，请使用 localhost 或 HTTPS 打开。"
+          : "验证失败，请重试。";
+    } finally {
+      authSubmit.disabled = false;
+    }
+  });
 
   function closeDialog() {
     if (typeof dialog.close === "function") dialog.close();
