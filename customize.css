@@ -222,6 +222,14 @@
   cursor: pointer;
 }
 
+.recipient-field {
+  margin-bottom: 6px;
+}
+
+.recipient-note {
+  margin: 0 0 10px;
+}
+
 .countdown-settings {
   display: grid;
   gap: 8px;

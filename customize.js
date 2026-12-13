@@ -32,6 +32,7 @@
   if (stored) {
     window.NOEL_CONFIG = {
       ...baseConfig,
+      toName: typeof stored.toName === "string" ? stored.toName : recipientFrom(baseConfig),
       colors: { ...colorsFrom(baseConfig.colors), ...stored.colors },
       countdown: stored.countdown,
       photos: stored.photos,
@@ -39,6 +40,7 @@
   } else {
     window.NOEL_CONFIG = {
       ...baseConfig,
+      toName: recipientFrom(baseConfig),
       colors: colorsFrom(baseConfig.colors),
       countdown: countdownFrom(baseConfig.countdown),
     };
@@ -102,6 +104,18 @@
     return typeof value === "string" ? value.slice(0, maxLength) : "";
   }
 
+  function normalizeRecipient(raw) {
+    return cleanText(raw, 24)
+      .replace(/[\u0000-\u001f\u007f<>]/g, "")
+      .replace(/^to\s*[:：]\s*/i, "")
+      .trim();
+  }
+
+  function recipientFrom(config) {
+    if (!config || typeof config !== "object") return "";
+    return normalizeRecipient(config.toName || config.to || "");
+  }
+
   function safeImageSrc(raw) {
     if (typeof raw !== "string" || raw.length > 6_000_000) return false;
     if (/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(raw)) return true;
@@ -135,6 +149,7 @@
       const defaults = colorsFrom(baseConfig.colors);
       const countdownDefaults = countdownFrom(baseConfig.countdown);
       return {
+        toName: typeof parsed.toName === "string" ? normalizeRecipient(parsed.toName) : recipientFrom(baseConfig),
         colors: {
           tree: normalizeHex(parsed.colors && parsed.colors.tree, defaults.tree),
           lights: normalizeHex(parsed.colors && parsed.colors.lights, defaults.lights),
@@ -192,9 +207,14 @@
         <div class="customize-body">
           <section class="customize-section">
             <div class="customize-section-title">
-              <h3>信封与倒计时</h3>
+              <h3>收件人与开场</h3>
               <button type="button" class="customize-button small" id="customize-preview-envelope">预览开场</button>
             </div>
+            <label class="stacked-field recipient-field">
+              <span>收件人</span>
+              <input type="text" id="customize-to-name" maxlength="24" placeholder="亲爱的你（显示为 To：名字）" />
+            </label>
+            <p class="customize-note recipient-note">同时用于信封和圣诞树；若链接带有 <code>?to=名字</code>，链接中的名字会优先。</p>
             <label class="switch-field">
               <span>
                 <strong>启用信封开场</strong>
@@ -275,6 +295,7 @@
   const dialog = document.getElementById("customize-dialog");
   const openButton = document.getElementById("customize-orb");
   const closeButton = dialog.querySelector("[data-close]");
+  const toNameInput = document.getElementById("customize-to-name");
   const countdownEnabledInput = document.getElementById("customize-countdown-enabled");
   const countdownAtInput = document.getElementById("customize-countdown-at");
   const countdownTitleInput = document.getElementById("customize-countdown-title");
@@ -296,6 +317,7 @@
   const statusEl = document.getElementById("customize-status");
 
   let draft = {
+    toName: recipientFrom(initialConfig),
     colors: colorsFrom(initialConfig.colors),
     countdown: countdownFrom(initialConfig.countdown),
     photos: photosFromConfig(initialConfig),
@@ -444,10 +466,12 @@
   function openDialog() {
     if (busy) return;
     draft = {
+      toName: recipientFrom(window.NOEL_CONFIG || {}),
       colors: colorsFrom(window.NOEL_CONFIG && window.NOEL_CONFIG.colors),
       countdown: countdownFrom(window.NOEL_CONFIG && window.NOEL_CONFIG.countdown),
       photos: photosFromConfig(window.NOEL_CONFIG || {}),
     };
+    toNameInput.value = draft.toName;
     syncCountdownControls();
     syncColorControls();
     renderPhotos();
@@ -475,6 +499,10 @@
     if (window.NoelApp && typeof window.NoelApp.setColors === "function") {
       window.NoelApp.setColors(initialConfig.colors);
     }
+  });
+
+  toNameInput.addEventListener("input", () => {
+    draft.toName = toNameInput.value;
   });
 
   countdownEnabledInput.addEventListener("change", () => {
@@ -628,8 +656,10 @@
     const countdown = readCountdownDraft();
     if (!countdown) return false;
     draft.countdown = countdown;
+    draft.toName = normalizeRecipient(toNameInput.value);
     const payload = {
       version: 1,
+      toName: draft.toName,
       colors: draft.colors,
       countdown,
       photos: draft.photos.map(serializePhoto),
@@ -663,6 +693,8 @@
       const countdown = readCountdownDraft();
       if (!countdown) return;
       const config = cloneConfig(baseConfig);
+      config.toName = normalizeRecipient(toNameInput.value);
+      delete config.to;
       config.colors = { ...draft.colors };
       config.countdown = countdown;
       config.photos = draft.photos.map(serializePhoto);
