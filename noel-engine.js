@@ -12,6 +12,29 @@
      ------------------------------------------------------------------------ */
   const USER_CFG = window.NOEL_CONFIG || {};
 
+  function parseThemeColor(raw, fallback) {
+    if (typeof raw !== "string") return fallback.slice();
+    let hex = raw.trim();
+    if (/^#?[0-9a-f]{3}$/i.test(hex)) {
+      hex = "#" + hex.replace("#", "").split("").map((ch) => ch + ch).join("");
+    } else if (/^#?[0-9a-f]{6}$/i.test(hex)) {
+      hex = "#" + hex.replace("#", "");
+    } else {
+      return fallback.slice();
+    }
+    const value = parseInt(hex.slice(1), 16);
+    return [
+      ((value >> 16) & 255) / 255,
+      ((value >> 8) & 255) / 255,
+      (value & 255) / 255,
+    ];
+  }
+
+  const themeColors = {
+    tree: parseThemeColor(USER_CFG.colors && USER_CFG.colors.tree, [1.0, 0.56, 0.78]),
+    lights: parseThemeColor(USER_CFG.colors && USER_CFG.colors.lights, [1.0, 0.82, 0.54]),
+  };
+
   function sanitizeParamText(raw, maxLen = 24) {
     if (typeof raw !== "string") return "";
     // Strip control chars, angle brackets (defense-in-depth alongside textContent), collapse spaces
@@ -714,6 +737,8 @@
     uniform float uBeat;
     uniform float uFinaleBoost;
     uniform float uWishBurst;
+    uniform vec3 uTreeColor;
+    uniform vec3 uLightColor;
 
     varying vec3 vColor;
     varying float vAlpha;
@@ -957,6 +982,30 @@
       float perspScale = (5.4 * invZ) * uDpr * (uCamDist / 6.25) * 0.92;
       float finalSize = size * perspScale;
       gl_PointSize = alpha <= 0.002 ? 0.0 : clamp(finalSize, 1.0, 42.0 * uDpr);
+
+      // Visitor-customizable color theme. Preserve frost, highlights and white sparkles
+      // by recoloring only chromatic particles instead of multiplying the whole scene.
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      float chroma = max(max(col.r, col.g), col.b) - min(min(col.r, col.g), col.b);
+      float colorMask = smoothstep(0.055, 0.24, chroma);
+      vec3 treeTint = uTreeColor * (0.52 + max(lum, 0.0) * 0.64);
+      vec3 lightTint = uLightColor * (0.62 + max(lum, 0.0) * 0.68);
+
+      if (role < 0.5) {
+        if (shape > 0.5) {
+          col = mix(col, lightTint, 0.58);
+        } else {
+          col = mix(col, treeTint, colorMask * 0.84);
+        }
+      } else if (role < 2.5) {
+        col = mix(col, treeTint, max(0.34, colorMask) * 0.84);
+      } else if (role < 4.5) {
+        col = mix(col, treeTint, colorMask * 0.58);
+      } else if (role < 5.5) {
+        col = mix(col, treeTint, colorMask * 0.68);
+      } else if (role > 6.5) {
+        col = mix(col, lightTint, 0.82);
+      }
 
       vColor = col;
       vAlpha = alpha;
@@ -1266,6 +1315,8 @@
     uBeat: gl.getUniformLocation(particleProg, "uBeat"),
     uFinaleBoost: gl.getUniformLocation(particleProg, "uFinaleBoost"),
     uWishBurst: gl.getUniformLocation(particleProg, "uWishBurst"),
+    uTreeColor: gl.getUniformLocation(particleProg, "uTreeColor"),
+    uLightColor: gl.getUniformLocation(particleProg, "uLightColor"),
   };
 
   let fboScene = null, fboBloomA = null, fboBloomB = null, fboBloomC = null, fboBloomD = null;
@@ -1445,6 +1496,8 @@
     gl.uniform1f(locP.uBeat, state.beat);
     gl.uniform1f(locP.uFinaleBoost, state.finaleBoost);
     gl.uniform1f(locP.uWishBurst, state.wishBurst);
+    gl.uniform3fv(locP.uTreeColor, themeColors.tree);
+    gl.uniform3fv(locP.uLightColor, themeColors.lights);
 
     gl.drawArrays(gl.POINTS, 0, sceneData.total);
 
@@ -1672,6 +1725,15 @@
 
   // Subtle keyboard conveniences on desktop
   window.addEventListener("keydown", (e) => {
+    const target = e.target;
+    const isTyping =
+      target instanceof HTMLElement &&
+      (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName));
+    if (isTyping || (target instanceof HTMLElement && target.closest("dialog[open]"))) return;
+    if (document.querySelector("dialog.customize-dialog[open]")) return;
+    const envelope = document.getElementById("envelope-overlay");
+    if (envelope && !envelope.hidden) return;
+
     if (e.key === "r" || e.key === "R") replay();
     else if (e.key === " ") {
       e.preventDefault();
@@ -1707,6 +1769,19 @@
     },
     setFinaleBoost(val) {
       state.targetFinaleBoost = clamp(val, 0, 1);
+    },
+    setColors(colors = {}) {
+      if (typeof colors === "string") {
+        themeColors.tree = parseThemeColor(colors, themeColors.tree);
+      } else {
+        if (colors.tree) themeColors.tree = parseThemeColor(colors.tree, themeColors.tree);
+        if (colors.lights) themeColors.lights = parseThemeColor(colors.lights, themeColors.lights);
+      }
+    },
+    getColors() {
+      const toHex = (rgb) =>
+        "#" + rgb.map((v) => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+      return { tree: toHex(themeColors.tree), lights: toHex(themeColors.lights) };
     },
     triggerWishBurst() {
       state.wishBurst = 1.0;

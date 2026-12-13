@@ -20,7 +20,9 @@
     href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./style.css?v=20261210a" />
+  <link rel="stylesheet" href="./style.css?v=20261213b" />
+  <link rel="stylesheet" href="./customize.css?v=20261213b" />
+  <link rel="stylesheet" href="./envelope.css?v=20261213b" />
 </head>
 <body>
   <!-- Poetic Golden Stardust Opening Splash (Click/Tap Anywhere to Enter & Start BGM) -->
@@ -93,9 +95,6 @@
       </button>
     </div>
 
-    <!-- Hidden Background Camera Feed for Immersive Gesture Tracking (Zero Visual Clutter) -->
-    <video id="gesture-video" class="sr-video" autoplay playsinline muted aria-hidden="true"></video>
-
     <!-- Brief Translucent Gesture Feedback Toast -->
     <div class="gesture-toast" id="gesture-toast" aria-live="polite"></div>
 
@@ -159,11 +158,26 @@
     </div>
   </main>
 
-  <script src="./config.js?v=20261210a"></script>
-  <script src="./noel-engine.js?v=20261210a"></script>
-  <script src="./photo-wall.js?v=20261210a"></script>
-  <script src="./audio-magic.js?v=20261210a"></script>
-  <script src="./hand-gesture.js?v=20261210a"></script>
-  <script src="./intro-splash.js?v=20261210a"></script>
+  <!-- Live Camera Preview + Hand Landmarks for AI Gesture Control -->
+  <aside class="gesture-pip" id="gesture-pip" aria-label="手势识别摄像头画面" hidden>
+    <header class="gesture-pip-header" id="gesture-pip-drag" title="拖动可移动小窗口">
+      <span class="gesture-pip-title"><i aria-hidden="true"></i>手势画面</span>
+      <button type="button" class="gesture-pip-close" id="gesture-pip-close" aria-label="关闭手势识别和摄像头画面">×</button>
+    </header>
+    <div class="gesture-pip-view">
+      <video id="gesture-video" autoplay playsinline muted aria-hidden="true"></video>
+      <canvas id="gesture-landmarks" aria-hidden="true"></canvas>
+      <span class="gesture-pip-status" id="gesture-pip-status">正在启动摄像头…</span>
+    </div>
+  </aside>
+
+  <script src="./config.js?v=20261213b"></script>
+  <script src="./customize.js?v=20261213b"></script>
+  <script src="./noel-engine.js?v=20261213b"></script>
+  <script src="./photo-wall.js?v=20261213b"></script>
+  <script src="./audio-magic.js?v=20261213b"></script>
+  <script src="./hand-gesture.js?v=20261213b"></script>
+  <script src="./intro-splash.js?v=20261213b"></script>
+  <script src="./envelope.js?v=20261213b"></script>
 </body>
 </html>

@@ -25,10 +25,25 @@ window.NOEL_CONFIG = {
     "天冷了多穿点别冻着了。",
   ],
 
-  // 4. 背景圣诞音乐（已内置原创编配《平安夜》冬日八音盒+钢琴立体声配乐）
+  // 4. 信封倒计时。unlockAt 使用浏览器本地时间，例如 "2026-12-25T00:00"。
+  //    enabled 为 false 时保留原来的点击星尘开场；时间到后点击信封即可拆信。
+  countdown: {
+    enabled: true,
+    unlockAt: "2026-12-25T00:00",
+    title: "一份圣诞惊喜，正在等你",
+    message: "距离拆信还有",
+  },
+
+  // 5. 圣诞树主色与灯光色（也可在网页右上角“个性化设置”中实时调整）
+  colors: {
+    tree: "#ff8fc8",
+    lights: "#ffd28a",
+  },
+
+  // 6. 背景圣诞音乐（已内置原创编配《平安夜》冬日八音盒+钢琴立体声配乐）
   music: "./audio/christmas-eve.mp3",
 
-  // 5. 15 张回忆相册配置（统一使用 src / date / caption 字段，方便自行替换）
+  // 7. 15 张回忆相册配置（统一使用 src / date / caption 字段，方便自行替换）
   photos: [
     { src: "./photos/01.jpg", date: "2026.12 · 01", caption: "把温柔定格在这个冬天的第一帧" },
     { src: "./photos/02.jpg", date: "2026.12 · 02", caption: "镜子里闪着光的小小日常" },
@@ -47,7 +62,7 @@ window.NOEL_CONFIG = {
     { src: "./photos/15.jpg", date: "2026.12 · 15", caption: "认真挑选小确幸的背影也很迷人" },
   ],
 
-  // 6. 翻完第 15 张后的专属收尾彩蛋寄语（支持打字机逐字浮现，请自由改成你想说的话）
+  // 8. 翻完最后一张后的专属收尾彩蛋寄语（支持打字机逐字浮现，请自由改成你想说的话）
   finale: {
     eyebrow: "EPILOGUE · 冬日尾声",
     lines: [

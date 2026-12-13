@@ -195,6 +195,15 @@
     }, 1200);
   }
 
+  window.NoelIntro = {
+    enterFromEnvelope() {
+      if (leaving) return;
+      splash.hidden = false;
+      void splash.offsetWidth;
+      enterExperience();
+    },
+  };
+
   splash.addEventListener("click", enterExperience);
   splash.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {

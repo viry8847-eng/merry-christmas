@@ -7,7 +7,7 @@
        and spread thumb + index to open that exact photo!
      - ☝️ One-finger left/right swipe: switch photos or spin Galaxy Photo Wall
      - ✊ Closed fist: close photo / gather back into Christmas Tree
-     - Zero self-camera PiP box; subtle warm-gold halo on top-right Hand Orb.
+     - Draggable camera PiP with mirrored live video and hand-landmark overlay.
    ========================================================================== */
 
 (() => {
@@ -19,11 +19,41 @@
   const video = document.getElementById("gesture-video");
   const toastEl = document.getElementById("gesture-toast");
   const cursorEl = document.getElementById("gesture-cursor");
+  const pip = document.getElementById("gesture-pip");
+  const pipDrag = document.getElementById("gesture-pip-drag");
+  const pipClose = document.getElementById("gesture-pip-close");
+  const pipStatus = document.getElementById("gesture-pip-status");
+  const landmarkCanvas = document.getElementById("gesture-landmarks");
+  const landmarkCtx = landmarkCanvas ? landmarkCanvas.getContext("2d") : null;
 
   if (!app || !orb || !video) return;
 
+  const PREVIEW_W = 320;
+  const PREVIEW_H = 240;
+  const HAND_CONNECTIONS = [
+    [0, 1], [1, 2], [2, 3], [3, 4],
+    [0, 5], [5, 6], [6, 7], [7, 8],
+    [5, 9], [9, 10], [10, 11], [11, 12],
+    [9, 13], [13, 14], [14, 15], [15, 16],
+    [13, 17], [17, 18], [18, 19], [19, 20],
+    [0, 17],
+  ];
+  const POSE_LABELS = {
+    OPEN: "张开手掌",
+    CLOSED: "握拳",
+    ONE_FINGER: "单指滑动",
+    PINCH: "捏合",
+    THUMB_INDEX_OPEN: "拇指食指展开",
+  };
+
+  if (landmarkCanvas) {
+    landmarkCanvas.width = PREVIEW_W;
+    landmarkCanvas.height = PREVIEW_H;
+  }
+
   let active = false;
   let starting = false;
+  let startGeneration = 0;
   let stream = null;
   let landmarker = null;
   let rafId = 0;
@@ -77,6 +107,137 @@
     toastTimer = setTimeout(() => {
       toastEl.classList.remove("show");
     }, ms);
+  }
+
+  function setPreviewStatus(text, hasHand = false) {
+    if (pipStatus && pipStatus.textContent !== text) pipStatus.textContent = text;
+    if (pip) pip.classList.toggle("has-hand", hasHand);
+  }
+
+  function clearHandPreview() {
+    if (landmarkCtx) landmarkCtx.clearRect(0, 0, PREVIEW_W, PREVIEW_H);
+  }
+
+  function drawHandPreview(lm, info) {
+    if (!landmarkCtx || !Array.isArray(lm) || lm.length < 21) return;
+    const ctx = landmarkCtx;
+    const vw = video.videoWidth || 4;
+    const vh = video.videoHeight || 3;
+    const scale = Math.max(PREVIEW_W / vw, PREVIEW_H / vh);
+    const drawW = vw * scale;
+    const drawH = vh * scale;
+    const offsetX = (PREVIEW_W - drawW) * 0.5;
+    const offsetY = (PREVIEW_H - drawH) * 0.5;
+
+    // The <video> is mirrored with CSS, so mirror landmark X to match it.
+    const points = lm.map((point) => ({
+      x: PREVIEW_W - (offsetX + point.x * drawW),
+      y: offsetY + point.y * drawH,
+    }));
+
+    const color =
+      info.pose === "OPEN" ? "#a8f0c6" :
+      info.pose === "CLOSED" ? "#ff9fb8" :
+      info.pose === "PINCH" || info.pose === "THUMB_INDEX_OPEN" ? "#ffd58f" :
+      "#ffe7c4";
+
+    ctx.clearRect(0, 0, PREVIEW_W, PREVIEW_H);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 6;
+    ctx.globalAlpha = 0.9;
+
+    for (const [from, to] of HAND_CONNECTIONS) {
+      const a = points[from];
+      const b = points[to];
+      if (!a || !b) continue;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = "#fff8ec";
+    for (const point of points) {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    setPreviewStatus(POSE_LABELS[info.pose] || "已检测到手", true);
+  }
+
+  function showPreview() {
+    if (!pip) return;
+    pip.hidden = false;
+    clampPipPosition();
+  }
+
+  function hidePreview() {
+    if (pip) pip.hidden = true;
+    clearHandPreview();
+  }
+
+  function clampPipPosition() {
+    if (!pip || pip.hidden || pip.style.left === "") return;
+    const rect = pip.getBoundingClientRect();
+    const width = pip.offsetWidth || 178;
+    const height = pip.offsetHeight || 160;
+    const x = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const y = Math.max(8, Math.min(rect.top, window.innerHeight - 42));
+    pip.style.left = `${x}px`;
+    pip.style.top = `${y}px`;
+  }
+
+  if (pipClose) {
+    pipClose.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      stop(false);
+    });
+  }
+
+  if (pipDrag && pip) {
+    let drag = null;
+    pipDrag.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || event.target.closest("button")) return;
+      const rect = pip.getBoundingClientRect();
+      pip.style.right = "auto";
+      pip.style.left = `${rect.left}px`;
+      pip.style.top = `${rect.top}px`;
+      drag = {
+        pointerId: event.pointerId,
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+      };
+      pipDrag.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    pipDrag.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const width = pip.offsetWidth;
+      const height = pip.offsetHeight;
+      const x = Math.max(8, Math.min(event.clientX - drag.offsetX, window.innerWidth - width - 8));
+      const y = Math.max(8, Math.min(event.clientY - drag.offsetY, window.innerHeight - 42));
+      pip.style.left = `${x}px`;
+      pip.style.top = `${y}px`;
+    });
+
+    const endDrag = (event) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      if (pipDrag.hasPointerCapture(event.pointerId)) pipDrag.releasePointerCapture(event.pointerId);
+      drag = null;
+    };
+    pipDrag.addEventListener("pointerup", endDrag);
+    pipDrag.addEventListener("pointercancel", endDrag);
+    window.addEventListener("resize", clampPipPosition);
   }
 
   function dist2D(a, b) {
@@ -402,6 +563,7 @@
             orb.classList.add("hand-seen");
             const lm = res.landmarks[0];
             const info = analyzeHand(lm);
+            drawHandPreview(lm, info);
 
             // Track Galaxy aim & thumb-index spread before generic 5-finger OPEN
             const consumedBySpread = handleGalaxyAimAndSpread(lm, info, now);
@@ -435,6 +597,8 @@
             }
           } else {
             orb.classList.remove("hand-seen");
+            clearHandPreview();
+            setPreviewStatus("未检测到手，请放入画面");
             hideCursor();
             resetSpreadState();
             indexTrack = [];
@@ -484,14 +648,24 @@
     }
 
     starting = true;
+    const generation = ++startGeneration;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: "user" },
         audio: false,
       });
+      if (generation !== startGeneration) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+        return;
+      }
       video.srcObject = stream;
       await video.play();
+      if (generation !== startGeneration) return;
+      showPreview();
+      setPreviewStatus("正在加载手势模型…");
     } catch (_) {
+      if (generation !== startGeneration) return;
       starting = false;
       if (!silent) showToast("未开启摄像头权限，可继续使用鼠标或触屏操控");
       return;
@@ -499,13 +673,16 @@
 
     try {
       await initLandmarker();
+      if (generation !== startGeneration) return;
       active = true;
       starting = false;
       orb.classList.add("active");
       orb.setAttribute("aria-pressed", "true");
+      setPreviewStatus("请把手放入画面");
       showToast("✨ 手势已就绪：🖐张开照片墙 · 👌食指拇指张开选图 · ✊收回 · ☝️划动", 2800);
       loop();
     } catch (_) {
+      if (generation !== startGeneration) return;
       starting = false;
       stop(true);
       if (!silent) showToast("手势模型加载受限，可继续使用鼠标或触屏操控");
@@ -513,6 +690,7 @@
   }
 
   function stop(silent = false) {
+    startGeneration++;
     active = false;
     starting = false;
     cancelAnimationFrame(rafId);
@@ -523,6 +701,7 @@
     video.srcObject = null;
     orb.classList.remove("active", "hand-seen");
     orb.setAttribute("aria-pressed", "false");
+    hidePreview();
     hideCursor();
     resetSpreadState();
     indexTrack = [];
